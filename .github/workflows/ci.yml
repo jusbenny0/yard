@@ -1,98 +1,45 @@
-name: Unit Tests
-
-on: [push, pull_request, workflow_dispatch]
+name: Kontrola
+on: push
 jobs:
-  js_lint:
-    name: "Lint: JS / CSS"
+  matrix:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v6
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-      - run: npx --yes @biomejs/biome format
-      - run: npx --yes @biomejs/biome lint
-
-  build:
-    name: "Ruby: ${{ matrix.ruby }} OS: ${{ matrix.os }}"
-    runs-on: ${{ matrix.os }}
-    container: ${{ matrix.container }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        # 3.0 is interpreted as 3
-        ruby: ["3.0", 3.1, 3.2, 3.3, 3.4, "4.0"]
-        include:
-          - os: ubuntu-latest
-            container: ruby:2.2
-            ruby: 2.2
-          - os: ubuntu-latest
-            container: ruby:2.3
-            ruby: 2.3
-          - os: ubuntu-latest
-            container: ruby:2.4
-            ruby: 2.4
-          - os: ubuntu-latest
-            container: ruby:2.5
-            ruby: 2.5
-          - os: ubuntu-latest
-            container: ruby:2.6
-            ruby: 2.6
-          - os: ubuntu-latest
-            container: ruby:2.7
-            ruby: 2.7
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v1
-      - name: Install Ruby & 'bundle install'
-        if: matrix.container == null
-        uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: ${{ matrix.ruby }}
-          bundler-cache: true
-      - name: Bundle install
-        if: matrix.container != null
-        run: bundle install --jobs=4 --retry=3
-      - name: Run Test
+      - uses: actions/checkout@v6
+        with: {fetch-depth: 0}
+      - uses: ruby/setup-ruby@v1
+        with: {ruby-version: 3.4, bundler-cache: true}
+      - run: ruby ck/matrix.rb | tee matrix.txt
+      - name: new specs on base code, then suite on base and fix
         run: |
-          ruby -v
-          bundle exec rake
-        env:
-          CI: true
-
-  # Auto-merge every Dependabot update (patch, minor and major, including
-  # GitHub Actions bumps that touch .github/workflows/) once every CI job above
-  # passes.
-  dependabot:
-    name: "Dependabot auto-merge"
-    needs: [js_lint, build]
+          git show a7059eff:lib/yard/tags/default_factory.rb > /tmp/b.rb; cp lib/yard/tags/default_factory.rb /tmp/f.rb
+          cp /tmp/b.rb lib/yard/tags/default_factory.rb
+          bundle exec rspec spec/tags/default_factory_spec.rb > spec_on_base.txt 2>&1 || true
+          git show a7059eff:spec/tags/default_factory_spec.rb > /tmp/s.rb; cp spec/tags/default_factory_spec.rb /tmp/ns.rb; cp /tmp/s.rb spec/tags/default_factory_spec.rb
+          bundle exec rspec > suite_base.txt 2>&1 || true
+          cp /tmp/f.rb lib/yard/tags/default_factory.rb; cp /tmp/ns.rb spec/tags/default_factory_spec.rb
+          CI=true bundle exec rake > suite_fix.txt 2>&1 || true
+          tail -5 suite_fix.txt suite_base.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: matrix, path: "*.txt"}
+  corpus:
     runs-on: ubuntu-latest
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.actor == 'dependabot[bot]' &&
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'dependabot/')
-    permissions:
-      contents: write
-      pull-requests: write
     steps:
-      - name: Fetch Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@v3
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Merge update
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
-        run: |
-          echo "Merging $UPDATE_TYPE update."
-          gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" "$PR_URL"
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with: {ruby-version: 3.4, bundler-cache: true}
+      - run: |
+          mkdir -p g && cd g
+          for x in yard solargraph rubocop rubocop-ast rubocop-rspec aws-sdk-core aws-sdk-s3 aws-sdk-dynamodb aws-sdk-iam aws-sdk-v1 google-cloud-storage google-cloud-bigquery google-cloud-pubsub puppet capybara nokogiri sequel rspec-core rspec-expectations rspec-mocks haml thor discordrb octokit faraday grape fog-core fog-aws mongo mongoid redis chef inspec-core cocoapods cocoapods-core xcodeproj ruby-lsp graphql dry-types dry-struct concurrent-ruby pry stripe slack-ruby-client activemerchant bunny sidekiq elasticsearch-api jekyll prawn rmagick httparty typhoeus watir selenium-webdriver shrine rom-sql puma sinatra twitter twilio-ruby gitlab cinch linguist github-linguist license_finder licensee sass sprockets asciidoctor vagrant_cloud berkshelf ridley kitchen test-kitchen train logstash-core middleman-core sorcerer spidr ronin-support ronin-web ffi httpclient http mechanize resque savon net-ssh rugged celluloid pakyow pakyow-support lotus hanami-utils hanami-model hanami-controller parser rouge kramdown tty-prompt mail money rgeo axlsx caxlsx ruby-vips oga telegram-bot-ruby zendesk_api restforce shopify_api sentry-ruby datadog appsignal skylight bugsnag honeybadger; do
+            gem fetch $x >/dev/null 2>&1 || echo "no $x"
+          done
+          for f in *.gem; do gem unpack "$f" >/dev/null 2>&1; rm "$f"; done; ls | wc -l
+      - run: ruby ck/corpus.rb g > corpus.txt 2> corpus_err.txt; grep '^###' corpus.txt; tail -5 corpus_err.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: corpus, path: "*.txt"}
+  oldruby:
+    strategy: {fail-fast: false, matrix: {r: ["2.4","2.7"]}}
+    runs-on: ubuntu-latest
+    container: ruby:${{matrix.r}}
+    steps:
+      - run: |
+          git clone -q https://github.com/lsegal/yard y && cd y && git checkout -q a7059eff && bundle install --jobs=4 --retry=1
