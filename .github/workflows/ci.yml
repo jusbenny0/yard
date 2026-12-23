@@ -18,7 +18,7 @@ jobs:
           bundle exec rspec > suite_base.txt 2>&1 || true
           cp /tmp/f.rb lib/yard/tags/default_factory.rb; cp /tmp/ns.rb spec/tags/default_factory_spec.rb
           CI=true bundle exec rake > suite_fix.txt 2>&1 || true
-          tail -5 suite_fix.txt suite_base.txt
+          for t in suite_fix suite_base; do echo $t; tail -n 5 $t.txt; done
       - uses: actions/upload-artifact@v4
         with: {name: matrix, path: "*.txt"}
   corpus:
