@@ -1,0 +1,48 @@
+name: Repro
+on:
+  push:
+    branches: [ci/quoted-text-repro]
+permissions:
+  contents: read
+jobs:
+  repro:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with: {fetch-depth: 0}
+      - uses: ruby/setup-ruby@v1
+        with: {ruby-version: 3.4, bundler-cache: true}
+      - name: Sample
+        run: |
+          mkdir -p /tmp/s && cat > /tmp/s/a.rb <<'R'
+          class A
+            # Opens it.
+            # @param mode "r" or "w"
+            # @param [Hash] opts
+            # @option opts "Content-Type" the type
+            # @return "yes" or "no"
+            def open(mode, opts = {}); end
+
+            # Name.
+            # @param [String, "a b"] x the user's 'x'
+            # @return user's name, or the group's name
+            def name(x); end
+          end
+          R
+          cat > /tmp/s/show.rb <<'R'
+          require 'yard'
+          YARD.parse('/tmp/s/a.rb')
+          YARD::Registry.all(:method).each do |m|
+            m.tags.each {|t| t = t.pair if (o = t).respond_to?(:pair) && t.pair; p [m.path, o.tag_name, o.name, t.name, t.types, t.text] }
+          end
+          R
+      - name: Upstream main
+        run: |
+          git checkout -q ${{ github.sha }}^ -- . ; git checkout -q ${{ github.sha }}~2 -- lib
+          bundle exec ruby -Ilib /tmp/s/show.rb
+          bundle exec rspec spec/tags/default_factory_spec.rb || echo "FAILED WITHOUT FIX"
+      - name: Fix
+        run: |
+          git checkout -q ${{ github.sha }}^ -- lib
+          bundle exec ruby -Ilib /tmp/s/show.rb
+          bundle exec rspec spec/tags/default_factory_spec.rb
