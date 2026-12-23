@@ -1,0 +1,19 @@
+name: Old rubies
+on:
+  push:
+    branches: [ci/old-rubies]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ruby:${{ matrix.ruby }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ruby: ["2.4", "2.5", "2.6", "2.7"]
+    steps:
+      - uses: actions/checkout@v1
+      - run: bundle install --jobs=4 --retry=3
+      - run: bundle exec rake
+        env: {CI: true}
