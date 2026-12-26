@@ -1,7 +1,8 @@
 $:.unshift File.expand_path('lib')
+require 'stringio'
 require 'yard'
 include YARD
-log.level = 4
+log.level = Logger::ERROR rescue log.level = :error
 if ENV['LEGACY']
   Parser::SourceParser.parser_type = :ruby18
 end

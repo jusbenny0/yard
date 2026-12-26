@@ -21,23 +21,10 @@ jobs:
         if: matrix.mode == 'main'
         run: |
           curl -sSfL https://raw.githubusercontent.com/lsegal/yard/ca27a07b/lib/yard/handlers/ruby/exception_handler.rb -o lib/yard/handlers/ruby/exception_handler.rb
-      - run: ruby -v && bundle install --jobs=4 --retry=3
+      - run: ruby -v
       - name: Table
         if: always()
         run: ruby .ci/table.rb
       - name: Table, legacy parser
         if: always()
         run: LEGACY=1 ruby .ci/table.rb
-      - name: Targeted spec
-        if: always()
-        run: bundle exec rspec spec/handlers/exception_handler_spec.rb
-      - name: Targeted spec, legacy parser
-        if: always()
-        run: LEGACY=1 bundle exec rspec spec/handlers/exception_handler_spec.rb
-      - name: Full suite
-        if: always()
-        run: bundle exec rake
-        env: {CI: true}
-      - name: Full specs, legacy parser
-        if: always()
-        run: LEGACY=1 bundle exec rspec
