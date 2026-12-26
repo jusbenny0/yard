@@ -242,7 +242,7 @@ cur = nil
 CASES.each_with_index do |c, i|
   begin
     YARD::Registry.clear
-    YARD::Parser::SourceParser.parse_string("class T\ndef m\n#{c.chomp}\nend\nend\n", :ruby)
+    YARD::Parser::SourceParser.parse_string("class T\ndef m\n#{c.chomp}\nend\nend\n")
     o = YARD::Registry.at('T#m')
     r = o ? (o.tag(:raise) ? o.tags(:raise).map { |t| t.types.inspect }.join : '-') : 'NO OBJ'
   rescue Exception => e

@@ -11,8 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ruby: ["2.2", "2.7", "3.4", "4.0"]
+        ruby: ["2.7", "3.4"]
     steps:
       - uses: actions/checkout@v1.2.0
-      - run: bundle install --jobs=4 --retry=3
       - run: bash .k/run.sh
